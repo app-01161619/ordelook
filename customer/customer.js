@@ -1035,6 +1035,11 @@ async function cancelCustomerItem() {
 }
 
 async function loadCustomerFulfillment(publicToken) {
+  supabase.rpc("get_customer_due_date", { p_public_token: publicToken }).then(({ data }) => {
+    const line = $("trackingDue");
+    line.hidden = !data;
+    if (data) line.textContent = `Expected ready by ${new Date(`${data}T00:00`).toLocaleDateString("en-PH", { month: "short", day: "numeric" })}`;
+  });
   try {
     const { data, error } = await supabase.rpc("get_customer_fulfillment", { p_public_token: publicToken });
     if (error) throw error;

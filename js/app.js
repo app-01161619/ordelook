@@ -2061,7 +2061,7 @@ async function renderHome(seller) {
 
 // Orders that are still in progress are always loaded in full, so the "needs attention"
 // counts can never be undercounted on a busy shop. Recently finished orders are added for history.
-const SELLER_ORDER_SELECT = `id,order_number,created_at,cancelled_at,handed_over_at,event_id,fulfillment_type,pickup_status,customers(id,name,phone),order_items(id,product_name,quantity,total_price,workflow_snapshot,cancelled_at,stage_logs(id,stage_order,action,occurred_at),qr_code_id)`;
+const SELLER_ORDER_SELECT = `due_date,is_rush,id,order_number,created_at,cancelled_at,handed_over_at,event_id,fulfillment_type,pickup_status,customers(id,name,phone),order_items(id,product_name,quantity,total_price,workflow_snapshot,cancelled_at,stage_logs(id,stage_order,action,occurred_at),qr_code_id)`;
 const ACTIVE_ORDER_CAP = 1000;
 const PAYMENT_CHUNK_SIZE = 100;
 
@@ -2157,6 +2157,7 @@ async function loadHomeDashboard(sellerId) {
   animateCount($("attentionEvents"), eventOrders);
   animateCount($("attentionUpdates"), snapshot.updates.length);
   $("homeDashboardSubtitle").textContent = getHomeMotivation(computed);
+  renderTodayOrders(snapshot.orders);
   renderRecentOrders(snapshot.orders.slice(0, 8), snapshot.payments);
 }
 
@@ -2305,7 +2306,7 @@ function renderOrdersList(filter) {
   snapshot.payments.forEach(p => paymentsByOrder.set(p.order_id, [...(paymentsByOrder.get(p.order_id) || []), p]));
 
   const baseQueue = [...snapshot.orders]
-    .sort((a, b) => new Date(a.created_at || 0) - new Date(b.created_at || 0))
+    .sort(compareByDue)
     .map(order => ({ order, state: getOrderListState(order, paymentsByOrder.get(order.id) || []) }));
 
   const queue = baseQueue.filter(({ order, state }) => {
@@ -2330,7 +2331,7 @@ function renderOrdersList(filter) {
   const actionableCount = baseQueue.filter(({ state }) => !state.cancelled && !state.completed && state.actionable).length;
   const waitingCount = baseQueue.filter(({ state }) => state.kind === "waiting").length;
   const summary = $("ordersSummary");
-  summary.innerHTML = `<div class="orders-queue-summary"><div><strong>${activeCount}</strong><span>active</span></div><div><strong>${actionableCount}</strong><span>ready to act</span></div><div><strong>${waitingCount}</strong><span>waiting</span></div><span class="orders-fifo-badge">FIFO · Oldest first</span></div>`;
+  summary.innerHTML = `<div class="orders-queue-summary"><div><strong>${activeCount}</strong><span>active</span></div><div><strong>${actionableCount}</strong><span>ready to act</span></div><div><strong>${waitingCount}</strong><span>waiting</span></div><span class="orders-fifo-badge">Rush, then due date</span></div>`;
 
   $("ordersEmptyState").hidden = queue.length > 0;
   queue.forEach(({ order, state }, index) => {
@@ -2377,6 +2378,9 @@ function createOrderListCard(order, payments, options = {}) {
     next.textContent = "NEXT TO WORK ON";
     right.appendChild(next);
   }
+
+  const due = createDueBadge(order);
+  if (due) right.appendChild(due);
 
   header.append(queue, title, right);
   card.appendChild(header);
@@ -7593,7 +7597,7 @@ async function loadOrderDetail(
 
   if (!runtimeOffline && navigator.onLine && user?.id) {
     try {
-      const orderResult = await supabase.from("orders").select(`id,order_number,customer_id,created_at,fulfillment_type,event_id,pickup_status,handed_over_at,cancelled_at,customers(id,name,phone),events(id,name,location,event_date,start_time,end_time,status)`).eq("id", orderId).eq("seller_id", user.id).single();
+      const orderResult = await supabase.from("orders").select(`id,due_date,is_rush,order_number,customer_id,created_at,fulfillment_type,event_id,pickup_status,handed_over_at,cancelled_at,customers(id,name,phone),events(id,name,location,event_date,start_time,end_time,status)`).eq("id", orderId).eq("seller_id", user.id).single();
       if (orderResult.error) throw orderResult.error;
       order = orderResult.data;
       const itemsResult = await supabase.from("order_items").select(`id,product_name,quantity,unit_price,total_price,workflow_snapshot,cancelled_at,stage_logs(id,stage_order,action,occurred_at),qr_code_id`).eq("order_id", orderId).eq("seller_id", user.id).order("created_at", {ascending:true});
@@ -7645,6 +7649,8 @@ async function loadOrderDetail(
 
   $("orderDetailTitle").textContent = `Order #${order.order_number}`;
   $("orderDetailNumber").textContent = `#${order.order_number}`;
+  $("orderDueDate").value = order.due_date || "";
+  $("orderRush").checked = Boolean(order.is_rush);
   $("orderDetailCustomerName").textContent = order.customers?.name || "Customer";
   $("orderDetailCustomer").textContent = isFreshOrder ? "" : (order.customers?.phone || "");
   if ($("orderDetailCustomerPhone")) $("orderDetailCustomerPhone").textContent = order.customers?.phone || "—";
@@ -9804,3 +9810,50 @@ $("settingsDeleteAccountButton")?.addEventListener("click", deleteMyAccount);
 
 
 applySettings(loadSettings());
+
+// Due dates and the Today view
+function localToday() { return new Date().toLocaleDateString("en-CA"); }
+function isOpenOrder(o) { return !o.cancelled_at && !o.handed_over_at; }
+function compareByDue(a, b) {
+  return Number(Boolean(b.is_rush)) - Number(Boolean(a.is_rush))
+    || String(a.due_date || "9999").localeCompare(String(b.due_date || "9999"))
+    || String(a.created_at || "").localeCompare(String(b.created_at || ""));
+}
+function createDueBadge(order) {
+  if (!isOpenOrder(order) || (!order.due_date && !order.is_rush)) return null;
+  const today = localToday(), due = order.due_date;
+  const when = !due ? "" : due < today ? "Late" : due === today ? "Due today"
+    : `Due ${new Date(`${due}T00:00`).toLocaleDateString("en-PH", { month: "short", day: "numeric" })}`;
+  const badge = document.createElement("span");
+  badge.className = `due-badge${due && due <= today ? " is-urgent" : ""}`;
+  badge.textContent = [order.is_rush ? "Rush" : "", when].filter(Boolean).join(", ");
+  return badge;
+}
+function renderTodayOrders(orders) {
+  let panel = document.getElementById("todayPanel");
+  if (!panel) {
+    panel = document.createElement("div");
+    panel.id = "todayPanel"; panel.className = "dashboard-panel";
+    document.querySelector(".dashboard-panels")?.prepend(panel);
+  }
+  const due = orders.filter(o => isOpenOrder(o) && (o.is_rush || (o.due_date && o.due_date <= localToday()))).sort(compareByDue);
+  const heading = document.createElement("h2"); heading.textContent = "Today";
+  const rows = due.map(order => {
+    const row = document.createElement("button"); row.type = "button"; row.className = "today-row";
+    const name = document.createElement("span"); name.textContent = `#${order.order_number} ${order.customers?.name || "Customer"}`;
+    row.append(name, createDueBadge(order));
+    row.addEventListener("click", () => { currentOrderId = order.id; currentOrderShowProduction = false; navigate("order-detail"); });
+    return row;
+  });
+  const empty = document.createElement("p"); empty.textContent = "Nothing late, due today or rush.";
+  panel.replaceChildren(heading, ...(rows.length ? rows : [empty]));
+}
+document.getElementById("orderDueSave")?.addEventListener("click", async () => {
+  const message = $("orderDetailMessage");
+  if (runtimeOffline || !navigator.onLine) { message.textContent = "Connect to the internet to save the due date."; return; }
+  const { data, error } = await supabase.from("orders")
+    .update({ due_date: $("orderDueDate").value || null, is_rush: $("orderRush").checked })
+    .eq("id", currentOrderId).select("id");
+  if (error || !data?.length) { message.textContent = "Due date not saved. Sync this order, then try again."; return; }
+  showToast("Due date saved.", "success");
+});
