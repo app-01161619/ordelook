@@ -1035,6 +1035,7 @@ async function cancelCustomerItem() {
 }
 
 async function loadCustomerFulfillment(publicToken) {
+  loadCustomerDesign(publicToken);
   supabase.rpc("get_customer_payment_details", { p_public_token: publicToken }).then(({ data }) => {
     const line = $("trackingPayTo");
     line.hidden = !data;
@@ -1366,3 +1367,26 @@ $("customerPhotoViewer")?.addEventListener("close", () => {
   const image = $("customerPhotoViewerImage");
   if (image) { image.removeAttribute("src"); image.classList.remove("is-loaded"); }
 });
+
+async function loadCustomerDesign(token) {
+  const { data } = await supabase.rpc("get_customer_design", { p_public_token: token });
+  const card = $("trackingDesignCard");
+  card.hidden = !data;
+  if (!data) return;
+  card.dataset.id = data.id; card.dataset.token = token;
+  $("trackingDesignImage").src = supabase.storage.from("design-mockups").getPublicUrl(data.image_path).data.publicUrl;
+  $("trackingDesignStatus").textContent = data.status === "approved" ? "You approved this design."
+    : data.status === "changes" ? `You asked for changes: ${data.comment}` : "Please check it, then approve or ask for changes.";
+  $("trackingDesignActions").hidden = data.status !== "pending";
+}
+async function answerDesign(decision) {
+  const card = $("trackingDesignCard"), comment = $("trackingDesignComment").value.trim();
+  if (decision === "changes" && !comment) { $("trackingDesignStatus").textContent = "Write what should change first."; $("trackingDesignComment").focus(); return; }
+  if (decision === "approved" && !window.confirm("Approve this design?")) return;
+  const { error } = await supabase.rpc("decide_customer_design", { p_public_token: card.dataset.token, p_design_id: card.dataset.id, p_decision: decision, p_comment: comment });
+  if (error) { $("trackingDesignStatus").textContent = error.message; return; }
+  $("trackingDesignComment").value = "";
+  await loadCustomerDesign(card.dataset.token);
+}
+$("approveDesignButton")?.addEventListener("click", () => answerDesign("approved"));
+$("changeDesignButton")?.addEventListener("click", () => answerDesign("changes"));

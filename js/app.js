@@ -7707,6 +7707,7 @@ async function loadOrderDetail(
     const name = document.createElement("strong"); name.textContent = item.product_name;
     const qty = document.createElement("span"); qty.textContent = ` × ${item.quantity}`;
     left.append(name, qty);
+    left.appendChild(createDesignButton(item));
     if (!isFreshOrder && item.qr_code) {
       const qrCode = document.createElement("span");
       qrCode.className = "order-detail-qr-code";
@@ -10109,4 +10110,47 @@ $("homeDebtButton")?.addEventListener("click", async () => {
     }));
     $("debtDialog").showModal();
   } catch (error) { showToast(error?.message || "Could not load balances.", "error"); }
+});
+
+// Design approval: send a mockup, the customer answers on the tracking page
+let designItem = null;
+const designUrl = path => supabase.storage.from("design-mockups").getPublicUrl(path).data.publicUrl;
+function createDesignButton(item) {
+  const button = document.createElement("button");
+  button.type = "button"; button.className = "order-item-stage-link"; button.textContent = "Design approval";
+  button.addEventListener("click", () => openDesign(item).catch(() => showToast("Could not open the design.", "error")));
+  return button;
+}
+async function openDesign(item) {
+  if (runtimeOffline || !navigator.onLine) { showToast("Connect to the internet to use design approval.", "error"); return; }
+  const { data, error } = await supabase.from("design_approvals").select("image_path,status,comment")
+    .eq("order_item_id", item.id).order("created_at", { ascending: false }).limit(1);
+  if (error) { showToast("Could not load the design. Sync this order, then try again.", "error"); return; }
+  const design = data?.[0];
+  designItem = item;
+  $("designTitle").textContent = item.product_name;
+  $("designStatus").textContent = !design ? "No mockup sent yet."
+    : design.status === "approved" ? "Approved by the customer."
+    : design.status === "changes" ? `Changes requested: ${design.comment}` : "Waiting for the customer to answer.";
+  $("designPreview").hidden = !design;
+  if (design) $("designPreview").src = designUrl(design.image_path);
+  $("designFile").value = "";
+  $("designDialog").showModal();
+}
+$("designClose")?.addEventListener("click", () => $("designDialog").close());
+$("designUpload")?.addEventListener("click", async () => {
+  const file = $("designFile").files?.[0], status = $("designStatus"), item = designItem;
+  if (!file) { status.textContent = "Choose an image first."; return; }
+  setLoading($("designUpload"), "Uploading...");
+  try {
+    const user = await getCurrentUser();
+    const path = `${user.id}/${crypto.randomUUID()}.${file.type.split("/")[1]}`;
+    const upload = await supabase.storage.from("design-mockups").upload(path, file, { contentType: file.type });
+    if (upload.error) throw upload.error;
+    const { error } = await supabase.from("design_approvals").insert({ seller_id: user.id, order_item_id: item.id, image_path: path });
+    if (error) throw error;
+    $("designPreview").src = designUrl(path); $("designPreview").hidden = false;
+    status.textContent = "Mockup added. Close this, then tap Send update to tell the customer.";
+  } catch (error) { status.textContent = error?.message || "Upload failed. Try again."; }
+  finally { resetButton($("designUpload"), "Upload mockup"); }
 });

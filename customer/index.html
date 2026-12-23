@@ -10,7 +10,7 @@
   <link href="/icons/apple-touch-icon.png" rel="apple-touch-icon">
   <meta name="description" content="Ordelook customer order tracking">
   <title>Ordelook — Order Tracking</title>
-  <link rel="stylesheet" href="/customer/customer.css?v=2026-12-23-04">
+  <link rel="stylesheet" href="/customer/customer.css?v=2026-12-23-05">
 </head>
 <body>
   <main id="customerApp">
@@ -72,6 +72,17 @@
         </section>
 
         <p id="trackingDue" class="tracking-card" hidden></p>
+
+        <section id="trackingDesignCard" class="tracking-card" hidden>
+          <h2>Your design</h2>
+          <p id="trackingDesignStatus" role="status"></p>
+          <img id="trackingDesignImage" class="tracking-design-image" alt="Design mockup from the seller">
+          <div id="trackingDesignActions">
+            <button id="approveDesignButton" class="tracking-primary-button" type="button">Approve</button>
+            <textarea id="trackingDesignComment" rows="3" maxlength="500" placeholder="What should change?" aria-label="What should change?"></textarea>
+            <button id="changeDesignButton" class="secondary-button" type="button">Request changes</button>
+          </div>
+        </section>
 
         <section id="trackingFulfillmentCard" class="tracking-card tracking-fulfillment-card" hidden>
           <div class="tracking-section-heading">
@@ -232,6 +243,6 @@
     </div>
   </dialog>
 
-  <script type="module" src="/customer/customer.js?v=2026-12-23-04"></script>
+  <script type="module" src="/customer/customer.js?v=2026-12-23-05"></script>
 </body>
 </html>

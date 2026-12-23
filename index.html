@@ -2,7 +2,7 @@
 
 <html lang="en">
 <head>
-<!-- Ordelook build: 2026-12-23-04 -->
+<!-- Ordelook build: 2026-12-23-05 -->
 <meta charset="utf-8"/>
 <script src="./js/config.js"></script>
 <script src="./js/theme.js"></script>
@@ -958,5 +958,9 @@
 <div class="order-due-box"><button id="batchStart" type="button">Start scanning</button><button class="secondary-button" id="batchClose" type="button">Done</button></div>
 </dialog>
 <dialog id="debtDialog"><h2>Who owes me</h2><p id="debtTotal"></p><div id="debtList"></div><button class="secondary-button" id="debtClose" type="button">Close</button></dialog>
+<dialog id="designDialog"><h2 id="designTitle">Design</h2><p id="designStatus" role="status"></p>
+<img id="designPreview" alt="Latest mockup" hidden>
+<input type="file" id="designFile" accept="image/jpeg,image/png,image/webp" aria-label="Mockup image">
+<div class="order-due-box"><button id="designUpload" type="button">Upload mockup</button><button class="secondary-button" id="designClose" type="button">Close</button></div></dialog>
 </body>
 </html>
