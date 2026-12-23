@@ -5253,3 +5253,5 @@ html[data-ordeli-effective-theme="dark"] .orders-filter.is-active { color: var(-
 #designPreview{max-width:100%;max-height:45vh}
 #sampleDialog{width:min(94vw,460px);padding:16px;border-radius:12px}
 #sampleDialog ul{list-style:none;padding-left:0}
+#reportDialog{width:min(94vw,460px);padding:16px;border-radius:12px}
+#reportPeriod{width:100%;min-height:44px}

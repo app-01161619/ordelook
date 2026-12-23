@@ -6,7 +6,7 @@ if ("serviceWorker" in navigator) {
 
   window.addEventListener("load", async () => {
     try {
-      const registration = await navigator.serviceWorker.register("./sw.js?v=2026-12-23-08");
+      const registration = await navigator.serviceWorker.register("./sw.js?v=2026-12-23-10");
       try { await registration.update(); } catch (_) {}
     } catch (_) {}
   });

@@ -19,7 +19,7 @@
     }
   }, 10000);
 
-  import("./app.js?v=2026-12-23-08")
+  import("./app.js?v=2026-12-23-10")
     .then(() => {
       window.clearTimeout(timeoutId);
     })

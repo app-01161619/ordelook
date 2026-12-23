@@ -10158,3 +10158,90 @@ $("designUpload")?.addEventListener("click", async () => {
 
 $("sampleShopButton")?.addEventListener("click", () => $("sampleDialog").showModal());
 $("sampleClose")?.addEventListener("click", () => $("sampleDialog").close());
+
+// Reports and CSV export
+let reportOrders = [];
+async function fetchAllRows(query) {
+  const rows = [];
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await query().range(from, from + 999);
+    if (error) throw error;
+    rows.push(...data);
+    if (data.length < 1000) return rows;
+  }
+}
+async function fetchReportOrders(sellerId) {
+  const [orders, payments] = await Promise.all([
+    fetchAllRows(() => supabase.from("orders").select("id,order_number,created_at,due_date,handed_over_at,cancelled_at,customers(name),order_items(product_name,quantity,total_price,cancelled_at)").eq("seller_id", sellerId).order("created_at", { ascending: false }).order("id")),
+    fetchAllRows(() => supabase.from("payments").select("order_id,amount,proof_status").eq("seller_id", sellerId).order("id"))
+  ]);
+  const paidByOrder = new Map();
+  payments.filter(p => !p.proof_status || p.proof_status === "confirmed")
+    .forEach(p => paidByOrder.set(p.order_id, (paidByOrder.get(p.order_id) || 0) + Number(p.amount || 0)));
+  return orders.filter(o => !o.cancelled_at).map(o => {
+    const items = (o.order_items || []).filter(i => !i.cancelled_at);
+    const total = items.reduce((sum, i) => sum + Number(i.total_price || 0), 0);
+    const paid = paidByOrder.get(o.id) || 0;
+    return { ...o, items, total, paid, balance: Math.max(total - paid, 0) };
+  }).filter(o => o.items.length);
+}
+function reportSelection() {
+  const period = $("reportPeriod").value, now = new Date();
+  if (period === "all") return reportOrders;
+  let start = new Date(now.getFullYear(), now.getMonth(), 1), end = Infinity;
+  if (period === "last") { end = start; start = new Date(now.getFullYear(), now.getMonth() - 1, 1); }
+  if (period === "90") start = new Date(now.getTime() - 90 * 86400000);
+  return reportOrders.filter(o => { const date = new Date(o.created_at); return date >= start && date < end; });
+}
+function renderReport() {
+  const orders = reportSelection();
+  const sum = key => orders.reduce((total, o) => total + o[key], 0);
+  const done = orders.filter(o => o.handed_over_at);
+  const days = done.length ? (done.reduce((total, o) => total + (new Date(o.handed_over_at) - new Date(o.created_at)), 0) / done.length / 86400000).toFixed(1) : "No handovers yet";
+  $("reportStats").replaceChildren(...[["Orders", orders.length], ["Sales", formatPrice(sum("total"))], ["Collected", formatPrice(sum("paid"))], ["Unpaid", formatPrice(sum("balance"))], ["Average days to handover", days]].map(([label, value]) => {
+    const row = document.createElement("div"); row.className = "today-row";
+    const name = document.createElement("span"), figure = document.createElement("strong");
+    name.textContent = label; figure.textContent = value;
+    row.append(name, figure);
+    return row;
+  }));
+  const products = new Map();
+  orders.forEach(o => o.items.forEach(i => {
+    const entry = products.get(i.product_name) || { quantity: 0, sales: 0 };
+    entry.quantity += Number(i.quantity || 0); entry.sales += Number(i.total_price || 0);
+    products.set(i.product_name, entry);
+  }));
+  $("reportBest").replaceChildren(...[...products].sort((a, b) => b[1].quantity - a[1].quantity).slice(0, 5).map(([name, entry]) => {
+    const line = document.createElement("li");
+    line.textContent = `${name}: ${entry.quantity} pcs, ${formatPrice(entry.sales)}`;
+    return line;
+  }));
+}
+function csvCell(value) {
+  let text = String(value ?? "");
+  if (/^[=+\-@\t\r]/.test(text)) text = `'${text}`; // stop spreadsheets reading it as a formula
+  return `"${text.replace(/"/g, '""')}"`;
+}
+$("reportExport")?.addEventListener("click", () => {
+  const day = value => value ? new Date(value).toLocaleDateString("en-CA") : "";
+  const rows = [["Order", "Date", "Customer", "Items", "Total", "Paid", "Balance", "Due date", "Handed over"],
+    ...reportSelection().map(o => [o.order_number, day(o.created_at), o.customers?.name, o.items.map(i => `${i.product_name} x${i.quantity}`).join("; "),
+      o.total.toFixed(2), o.paid.toFixed(2), o.balance.toFixed(2), o.due_date || "", day(o.handed_over_at)])];
+  const file = new Blob(["\ufeff" + rows.map(row => row.map(csvCell).join(",")).join("\r\n")], { type: "text/csv;charset=utf-8" });
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(file);
+  link.download = `ordelook-orders-${localToday()}.csv`;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+});
+$("homeReportButton")?.addEventListener("click", async () => {
+  if (runtimeOffline || !navigator.onLine) { showToast("Connect to the internet to see reports.", "error"); return; }
+  try {
+    const user = await getCurrentUser();
+    reportOrders = await fetchReportOrders(user.id);
+    renderReport();
+    $("reportDialog").showModal();
+  } catch (error) { showToast(error?.message || "Could not load reports.", "error"); }
+});
+$("reportPeriod")?.addEventListener("change", renderReport);
+$("reportClose")?.addEventListener("click", () => $("reportDialog").close());

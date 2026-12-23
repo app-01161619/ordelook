@@ -1,7 +1,7 @@
 /* Ordelook seller PWA service worker.
    Customer tracking pages (/t/<token> and /customer/) do not use this worker. */
 
-const CACHE_VERSION = "ordeli-v2026-12-23-08";
+const CACHE_VERSION = "ordeli-v2026-12-23-10";
 const APP_SHELL = [
   "/",
   "/index.html",
@@ -12,9 +12,10 @@ const APP_SHELL = [
   "/js/illustrations.js",
   "/js/delight.js",
   "/js/boot.js",
+  "/js/i18n.js",
   "/js/register-sw.js",
   "/js/supabase.js",
-  "/js/app.js?v=2026-12-23-08",
+  "/js/app.js?v=2026-12-23-10",
   "/icons/icon-192.png",
   "/icons/icon.svg",
   "/icons/icon-512.png"
@@ -113,7 +114,7 @@ self.addEventListener("fetch", (event) => {
 });
 
 
-const CDN_CACHE = "ordeli-cdn-v2026-12-23-08";
+const CDN_CACHE = "ordeli-cdn-v2026-12-23-10";
 const CDN_HOSTS = new Set(["cdn.jsdelivr.net", "cdnjs.cloudflare.com", "unpkg.com", "fonts.googleapis.com", "fonts.gstatic.com"]);
 
 self.addEventListener("fetch", (event) => {
