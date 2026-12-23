@@ -1984,30 +1984,31 @@ async function renderGettingStarted(sellerId) {
   let progress;
   try {
     if (!runtimeOffline && navigator.onLine) {
-      const [productsRes, stagesRes, qrRes] = await Promise.all([
+      const [productsRes, stagesRes, ordersRes, payRes] = await Promise.all([
         supabase.from("products").select("id", { count: "exact", head: true }).eq("seller_id", sellerId).eq("is_active", true),
         supabase.from("production_stages").select("id, products!inner(seller_id)", { count: "exact", head: true }).eq("products.seller_id", sellerId),
-        supabase.from("qr_codes").select("id", { count: "exact", head: true }).eq("seller_id", sellerId)
+        supabase.from("orders").select("id", { count: "exact", head: true }).eq("seller_id", sellerId),
+        supabase.from("seller_payment_details").select("seller_id", { count: "exact", head: true }).eq("seller_id", sellerId)
       ]);
       progress = {
         hasProduct: (productsRes.count || 0) > 0,
         hasStages: (stagesRes.count || 0) > 0,
-        hasQr: (qrRes.count || 0) > 0
+        hasOrder: (ordersRes.count || 0) > 0,
+        hasPayment: (payRes.count || 0) > 0
       };
       await cacheNamed(cacheKey, progress);
     } else {
-      progress = (await getCachedSnapshot(cacheKey)) || { hasProduct: false, hasStages: false, hasQr: false };
+      progress = (await getCachedSnapshot(cacheKey)) || {};
     }
   } catch (_) {
-    progress = (await getCachedSnapshot(cacheKey)) || { hasProduct: false, hasStages: false, hasQr: false };
+    progress = (await getCachedSnapshot(cacheKey)) || {};
   }
 
-  const hasPrinted = localStorage.getItem("ordeli-getting-started-printed") === "true";
   const steps = [
-    { label: "Create your first product", done: progress.hasProduct, route: "products" },
+    { label: "Add your first product, with a photo", done: progress.hasProduct, route: "products" },
     { label: "Add production stages to it", done: progress.hasStages, route: "products" },
-    { label: "Generate QR codes for it", done: progress.hasQr, route: "qr" },
-    { label: "Print your QR codes", done: progress.hasQr && hasPrinted, route: "qr" }
+    { label: "Type your first order (no printing needed)", done: progress.hasOrder },
+    { label: "Add how customers can pay you", done: progress.hasPayment, route: "settings" }
   ];
 
   if (steps.every(s => s.done)) { card.hidden = true; return; }
@@ -2025,7 +2026,7 @@ async function renderGettingStarted(sellerId) {
     label.textContent = step.label;
     item.append(marker, label);
     if (!step.done) {
-      item.addEventListener("click", () => navigate(step.route));
+      item.addEventListener("click", () => step.route ? navigate(step.route) : $("homeQuickOrderButton").click());
       item.style.cursor = "pointer";
     }
     list.appendChild(item);
@@ -10154,3 +10155,6 @@ $("designUpload")?.addEventListener("click", async () => {
   } catch (error) { status.textContent = error?.message || "Upload failed. Try again."; }
   finally { resetButton($("designUpload"), "Upload mockup"); }
 });
+
+$("sampleShopButton")?.addEventListener("click", () => $("sampleDialog").showModal());
+$("sampleClose")?.addEventListener("click", () => $("sampleDialog").close());

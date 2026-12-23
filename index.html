@@ -2,7 +2,7 @@
 
 <html lang="en">
 <head>
-<!-- Ordelook build: 2026-12-23-06 -->
+<!-- Ordelook build: 2026-12-23-07 -->
 <meta charset="utf-8"/>
 <script src="./js/config.js"></script>
 <script src="./js/theme.js"></script>
@@ -208,10 +208,11 @@
 </section>
 <section id="gettingStartedCard" class="getting-started-card" hidden>
 <div class="getting-started-head">
-<div><strong>Getting Started</strong><p>Finish these before scanning your first QR code.</p></div>
+<div><strong>Getting Started</strong><p>Four steps to your first tracked order.</p></div>
 <button id="dismissGettingStarted" class="getting-started-dismiss" type="button" aria-label="Dismiss">✕</button>
 </div>
 <ol id="gettingStartedSteps" class="getting-started-steps"></ol>
+<button class="text-button" id="sampleShopButton" type="button">See a sample shop</button>
 </section>
 <section aria-label="Needs attention" class="attention-grid">
 <button class="attention-card" data-tone="production" data-dashboard-filter="production" data-dashboard-route="orders" type="button">
@@ -962,5 +963,15 @@
 <img id="designPreview" alt="Latest mockup" hidden>
 <input type="file" id="designFile" accept="image/jpeg,image/png,image/webp" aria-label="Mockup image">
 <div class="order-due-box"><button id="designUpload" type="button">Upload mockup</button><button class="secondary-button" id="designClose" type="button">Close</button></div></dialog>
+<dialog id="sampleDialog"><h2>Sample shop: Mia’s Keychains</h2>
+<p>An example only. Nothing here is saved.</p>
+<h3>Your orders</h3>
+<div class="today-row"><span>#3 Ana, 20 name keychains</span><span class="due-badge is-urgent">Rush, due today</span></div>
+<div class="today-row"><span>#4 Ben, 2 ref magnets</span><span class="due-badge">Due in 3 days</span></div>
+<div class="today-row"><span>#2 Carla, 1 photo mug</span><span>₱150 unpaid</span></div>
+<h3>What Ana sees</h3>
+<ul><li>✓ Customer approval</li><li>✓ Printing, with a progress photo</li><li>○ Assembly</li><li>○ Ready for pickup</li></ul>
+<p>Expected ready today. Balance ₱400, with your GCash details shown.</p>
+<button class="secondary-button" id="sampleClose" type="button">Close</button></dialog>
 </body>
 </html>
