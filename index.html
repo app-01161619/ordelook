@@ -2,7 +2,7 @@
 
 <html lang="en">
 <head>
-<!-- Ordelook build: 2026-12-23-02 -->
+<!-- Ordelook build: 2026-12-23-03 -->
 <meta charset="utf-8"/>
 <script src="./js/config.js"></script>
 <script src="./js/theme.js"></script>
@@ -231,6 +231,7 @@
 </button>
 </section>
 <button class="secondary-button quick-order-button" id="homeQuickOrderButton" type="button">Type an order (no QR card)</button>
+<button class="secondary-button quick-order-button" id="homeBatchButton" type="button">Batch scan</button>
 <dialog id="quickOrderDialog"><form id="quickOrderForm"><h2>Type an order</h2>
 <p>Pick the product, then fill in the customer. You'll get a tracking link to send, and can print a QR card later.</p>
 <p id="quickOrderShared" class="order-shared-text" hidden></p>
@@ -646,6 +647,7 @@
 <button class="secondary-button" id="productionRefreshButton" type="button">Refresh</button>
 </div>
 </section>
+<button class="secondary-button quick-order-button" id="productionBatchButton" type="button">Batch scan</button>
 <section class="production-scanner-panel" hidden="" id="productionScannerPanel">
 <div class="production-scanner-head">
 <div><strong>Scan a product QR</strong><span>Scan either the seller or customer copy.</span></div>
@@ -944,5 +946,12 @@
   </dialog>
 </div>
 
+<dialog id="batchDialog"><h2>Batch scan</h2>
+<p>Pick a stage, then scan each card. A scan finishes that stage with no note or photo.</p>
+<select id="batchStage" aria-label="Stage"></select>
+<div id="batchQrReader"></div>
+<p id="batchStatus" role="status"></p><ul id="batchLog"></ul>
+<div class="order-due-box"><button id="batchStart" type="button">Start scanning</button><button class="secondary-button" id="batchClose" type="button">Done</button></div>
+</dialog>
 </body>
 </html>

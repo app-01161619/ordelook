@@ -9953,3 +9953,102 @@ $("orderShareLink")?.addEventListener("click", async () => {
     await shareText(`Hi ${order.customers?.name || "there"}! Your order #${order.order_number} ${status}. Track it here: ${trackingUrlFor(qr.public_token)}`);
   } catch (error) { showToast(error?.message || "Could not prepare the update.", "error"); }
 });
+
+// Batch scan: pick a stage once, then finish it card after card
+let batchScanner = null, batchBusy = false, batchMember = false, batchCount = 0;
+const batchSeen = new Map();
+function nextStage(item) {
+  return getProductionStageStates(normaliseWorkflowSnapshot(item.workflow_snapshot), item.stage_logs || []).find(stage => stage.status !== "finished");
+}
+function batchNote(text, ok) {
+  const line = document.createElement("li");
+  line.textContent = ok ? text : `Skipped. ${text}`;
+  $("batchLog").prepend(line);
+  navigator.vibrate?.(ok ? 80 : [60, 60, 60]);
+}
+async function openBatchScan() {
+  if (runtimeOffline || !navigator.onLine) { showToast("Batch scanning needs an internet connection.", "error"); return; }
+  try {
+    const actor = await getActorContext(true);
+    batchMember = actor?.actor_type === "production_member";
+    if (batchMember && !actor.can_finish_stage) throw new Error("You do not have permission to finish production stages.");
+    let names;
+    if (batchMember) names = (await loadProductionWork()).map(task => task.stage_name);
+    else {
+      const user = await getCurrentUser();
+      const { data, error } = await supabase.from("order_items").select("workflow_snapshot,stage_logs(id,stage_order,action,occurred_at)")
+        .eq("seller_id", user.id).is("cancelled_at", null).order("created_at", { ascending: false }).limit(200);
+      if (error) throw error;
+      names = data.map(item => nextStage(item)?.name);
+    }
+    names = [...new Set(names.filter(Boolean))];
+    if (!names.length) throw new Error("No stages are waiting to be finished.");
+    $("batchStage").replaceChildren(...names.map(name => new Option(name, name)));
+    batchCount = 0; batchSeen.clear(); $("batchLog").replaceChildren(); $("batchStatus").textContent = ""; $("batchStart").hidden = false;
+    $("batchDialog").showModal();
+  } catch (error) { showToast(error?.message || "Could not open batch scanning.", "error"); }
+}
+async function finishByScan(decodedText) {
+  const token = extractQrToken(decodedText);
+  if (batchBusy || !token || Date.now() < (batchSeen.get(token) || 0)) return;
+  batchBusy = true;
+  const wanted = $("batchStage").value;
+  let hold = 4000;
+  try {
+    let label, result;
+    const check = name => { if (name !== wanted) throw new Error(`${label}: next stage is ${name || "none"}, not ${wanted}.`); };
+    if (batchMember) {
+      const item = await resolveProductionQr(decodedText);
+      label = `#${item.order_number} ${item.customer_name || ""}`;
+      check(item.stage_name);
+      result = await supabase.rpc("finish_production_stage_member_v2", { p_order_item_id: item.order_item_id, p_note: null, p_proof_photo_path: null });
+    } else {
+      const user = await getCurrentUser();
+      const { data: qr } = await supabase.from("qr_codes").select("order_item_id").eq("seller_id", user.id).eq("public_token", token).single();
+      if (!qr?.order_item_id) throw new Error("This card has no order yet.");
+      const { data: item, error } = await supabase.from("order_items")
+        .select("id,cancelled_at,workflow_snapshot,stage_logs(id,stage_order,action,occurred_at),orders(order_number,customers(name))")
+        .eq("id", qr.order_item_id).eq("seller_id", user.id).single();
+      if (error) throw error;
+      label = `#${item.orders?.order_number} ${item.orders?.customers?.name || ""}`;
+      if (item.cancelled_at) throw new Error(`${label}: this item was cancelled.`);
+      const stage = nextStage(item);
+      check(stage?.name);
+      result = await supabase.rpc("finish_production_stage", { p_order_item_id: item.id, p_stage_order: stage.stage_order, p_stage_name: stage.name, p_note: null });
+    }
+    if (result.error) throw result.error;
+    hold = Infinity;
+    batchCount += 1;
+    batchNote(`${label}: done`, true);
+  } catch (error) {
+    batchNote(error?.message || "Could not finish this card.", false);
+  } finally {
+    batchSeen.set(token, Date.now() + hold);
+    batchBusy = false;
+    $("batchStatus").textContent = `${batchCount} finished`;
+  }
+}
+$("homeBatchButton")?.addEventListener("click", openBatchScan);
+$("productionBatchButton")?.addEventListener("click", openBatchScan);
+$("batchStage")?.addEventListener("change", () => batchSeen.clear());
+$("batchStart")?.addEventListener("click", async () => {
+  $("batchStart").hidden = true;
+  try {
+    await ensureExternalScript("scanner");
+    const scanner = batchScanner = new Html5Qrcode("batchQrReader");
+    await scanner.start({ facingMode: "environment" }, { fps: 10, qrbox: { width: 220, height: 220 } }, finishByScan, () => {});
+    if (!$("batchDialog").open) { await scanner.stop(); scanner.clear(); }
+  } catch (error) {
+    batchScanner = null; $("batchStart").hidden = false;
+    $("batchStatus").textContent = error?.message || "Unable to start the camera.";
+  }
+});
+$("batchClose")?.addEventListener("click", () => $("batchDialog").close());
+$("batchDialog")?.addEventListener("close", async () => {
+  const scanner = batchScanner; batchScanner = null;
+  try { await scanner?.stop(); scanner?.clear(); } catch (_) {}
+  try {
+    if (batchMember) await renderProductionWork(await getActorContext(true));
+    else await loadHomeDashboard((await getCurrentUser()).id);
+  } catch (_) {}
+});

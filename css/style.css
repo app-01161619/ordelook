@@ -5244,3 +5244,6 @@ html[data-ordeli-effective-theme="dark"] .orders-filter.is-active { color: var(-
 #quickOrderDialog{max-width:min(92vw,420px);padding:20px;border-radius:12px}
 #quickOrderProduct{width:100%;min-height:44px;margin:8px 0}
 .order-shared-text{white-space:pre-wrap;overflow-wrap:anywhere;max-height:9em;overflow:auto;border:1px dashed currentColor;border-radius:8px;padding:8px;font-size:.85rem}
+#batchDialog{width:min(94vw,460px);padding:16px;border-radius:12px}
+#batchStage{width:100%;min-height:44px}
+#batchLog{max-height:25vh;overflow:auto;padding-left:18px}
