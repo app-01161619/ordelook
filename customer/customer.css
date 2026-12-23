@@ -1133,3 +1133,4 @@ input:focus, textarea:focus, select:focus { border-color: var(--primary); box-sh
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }
+.tracking-pay-to{white-space:pre-wrap;overflow-wrap:anywhere}

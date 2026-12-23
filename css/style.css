@@ -5247,3 +5247,5 @@ html[data-ordeli-effective-theme="dark"] .orders-filter.is-active { color: var(-
 #batchDialog{width:min(94vw,460px);padding:16px;border-radius:12px}
 #batchStage{width:100%;min-height:44px}
 #batchLog{max-height:25vh;overflow:auto;padding-left:18px}
+#debtDialog{width:min(94vw,460px);padding:16px;border-radius:12px}
+#paymentDetails{width:100%;margin:8px 0}

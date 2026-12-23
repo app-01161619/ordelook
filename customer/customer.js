@@ -1035,6 +1035,11 @@ async function cancelCustomerItem() {
 }
 
 async function loadCustomerFulfillment(publicToken) {
+  supabase.rpc("get_customer_payment_details", { p_public_token: publicToken }).then(({ data }) => {
+    const line = $("trackingPayTo");
+    line.hidden = !data;
+    line.textContent = data ? `How to pay:\n${data}` : "";
+  });
   supabase.rpc("get_customer_due_date", { p_public_token: publicToken }).then(({ data }) => {
     const line = $("trackingDue");
     line.hidden = !data;

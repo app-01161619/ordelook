@@ -2,7 +2,7 @@
 
 <html lang="en">
 <head>
-<!-- Ordelook build: 2026-12-23-03 -->
+<!-- Ordelook build: 2026-12-23-04 -->
 <meta charset="utf-8"/>
 <script src="./js/config.js"></script>
 <script src="./js/theme.js"></script>
@@ -232,6 +232,7 @@
 </section>
 <button class="secondary-button quick-order-button" id="homeQuickOrderButton" type="button">Type an order (no QR card)</button>
 <button class="secondary-button quick-order-button" id="homeBatchButton" type="button">Batch scan</button>
+<button class="secondary-button quick-order-button" id="homeDebtButton" type="button">Who owes me</button>
 <dialog id="quickOrderDialog"><form id="quickOrderForm"><h2>Type an order</h2>
 <p>Pick the product, then fill in the customer. You'll get a tracking link to send, and can print a QR card later.</p>
 <p id="quickOrderShared" class="order-shared-text" hidden></p>
@@ -257,6 +258,9 @@
 <header class="seller-topbar"><button aria-label="Go to dashboard" class="seller-brand-button" data-seller-home="true" type="button"><span class="seller-topbar-logo" data-seller-logo-wrap="true" hidden><img alt="Shop logo" class="seller-topbar-logo-image" data-seller-logo="true"></span><span class="seller-topbar-text"><strong data-seller-shop-name="true">Shop</strong><small data-seller-shop-address="true"></small></span></button><button aria-controls="homeMenu" aria-expanded="false" aria-label="Open menu" class="app-menu-button" data-app-menu-trigger="true" type="button"><span aria-hidden="true" class="home-menu-glyph"><i></i><i></i><i></i></span></button></header>
 <header class="page-header"><div><span class="eyebrow">SELLER SETTINGS</span><h1>Settings</h1><p class="page-subtitle">Personalize Ordelook, check sync, and manage your account.</p></div></header>
 <div class="settings-grid">
+<section class="settings-card"><div class="settings-card-heading"><div><h2>Payment details</h2><p>Customers with a balance see this on their tracking page.</p></div></div>
+<textarea id="paymentDetails" rows="4" maxlength="500" placeholder="GCash or bank name, account name and number" aria-label="Payment details"></textarea>
+<button id="savePaymentDetails" type="button" disabled>Save payment details</button></section>
 <section class="settings-card"><div class="settings-card-heading"><div><h2>Appearance</h2><p>Choose how Ordelook looks on this device.</p></div></div>
 <div class="settings-row"><div><strong>Theme</strong><small>Light, dark, or follow your system.</small></div><select id="settingTheme"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select></div>
 <div class="settings-row settings-row-palette"><div><strong>Color theme</strong><small>Pick the colors that fit your shop. It changes the whole app.</small></div>
@@ -953,5 +957,6 @@
 <p id="batchStatus" role="status"></p><ul id="batchLog"></ul>
 <div class="order-due-box"><button id="batchStart" type="button">Start scanning</button><button class="secondary-button" id="batchClose" type="button">Done</button></div>
 </dialog>
+<dialog id="debtDialog"><h2>Who owes me</h2><p id="debtTotal"></p><div id="debtList"></div><button class="secondary-button" id="debtClose" type="button">Close</button></dialog>
 </body>
 </html>

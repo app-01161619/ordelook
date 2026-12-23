@@ -10052,3 +10052,61 @@ $("batchDialog")?.addEventListener("close", async () => {
     else await loadHomeDashboard((await getCurrentUser()).id);
   } catch (_) {}
 });
+
+// Payment details and "Who owes me"
+async function loadPaymentDetails() {
+  const user = await getCurrentUser();
+  const { data, error } = await supabase.from("seller_payment_details").select("details").eq("seller_id", user.id).maybeSingle();
+  if (error) return;
+  $("paymentDetails").value = data?.details || "";
+  $("savePaymentDetails").disabled = false;
+}
+new MutationObserver(() => {
+  if ($("settingsScreen").hidden) return;
+  $("savePaymentDetails").disabled = true;
+  loadPaymentDetails().catch(() => {});
+}).observe($("settingsScreen"), { attributes: true, attributeFilter: ["hidden"] });
+$("savePaymentDetails")?.addEventListener("click", async () => {
+  const user = await getCurrentUser();
+  const { error } = await supabase.from("seller_payment_details").upsert({ seller_id: user.id, details: $("paymentDetails").value.trim(), updated_at: new Date().toISOString() });
+  showToast(error ? "Payment details not saved. Try again." : "Payment details saved.", error ? "error" : "success");
+});
+$("debtClose")?.addEventListener("click", () => $("debtDialog").close());
+$("homeDebtButton")?.addEventListener("click", async () => {
+  if (runtimeOffline || !navigator.onLine) { showToast("Connect to the internet to see balances.", "error"); return; }
+  try {
+    const user = await getCurrentUser();
+    const { orders, payments } = await fetchSellerOrdersAndPayments(user.id, 200);
+    const debtors = orders.map(order => {
+      const own = payments.filter(p => p.order_id === order.id);
+      return { order, state: getOrderListState(order, own), pending: own.some(p => p.proof_status === "pending_verification") };
+    }).filter(d => !d.state.cancelled && !d.state.fullyPaid);
+    const ids = debtors.map(d => d.order.id).slice(0, 100);
+    const { data: items } = await supabase.from("order_items").select("order_id,qr_code_id").in("order_id", ids).is("cancelled_at", null);
+    const qrIds = (items || []).map(i => i.qr_code_id).filter(Boolean);
+    const { data: qrs } = await supabase.from("qr_codes").select("id,public_token").in("id", qrIds);
+    const { data: pay } = await supabase.from("seller_payment_details").select("details").eq("seller_id", user.id).maybeSingle();
+    const balance = d => d.state.total - d.state.paid;
+    $("debtTotal").textContent = debtors.length
+      ? `${formatPrice(debtors.reduce((sum, d) => sum + balance(d), 0))} unpaid across ${debtors.length} order${debtors.length === 1 ? "" : "s"}.`
+      : "No unpaid orders.";
+    $("debtList").replaceChildren(...debtors.sort((a, b) => balance(b) - balance(a)).map(d => {
+      const { order, pending } = d, name = order.customers?.name || "Customer";
+      const row = document.createElement("div"); row.className = "today-row";
+      const label = document.createElement("span"); label.textContent = `#${order.order_number} ${name}, ${formatPrice(balance(d))}`;
+      const button = document.createElement("button"); button.type = "button"; button.className = "secondary-button";
+      button.textContent = pending ? "Check proof" : "Remind";
+      button.addEventListener("click", () => {
+        if (pending) { $("debtDialog").close(); currentOrderId = order.id; currentOrderShowProduction = false; navigate("order-detail"); return; }
+        const qrId = items?.find(i => i.order_id === order.id && i.qr_code_id)?.qr_code_id;
+        const token = qrs?.find(q => q.id === qrId)?.public_token;
+        shareText(`Hi ${name}! A friendly reminder that ${formatPrice(balance(d))} is still due for order #${order.order_number}.`
+          + (pay?.details ? `\n\nYou can pay here:\n${pay.details}` : "")
+          + (token ? `\n\nUpload your payment proof here: ${trackingUrlFor(token)}` : ""));
+      });
+      row.append(label, button);
+      return row;
+    }));
+    $("debtDialog").showModal();
+  } catch (error) { showToast(error?.message || "Could not load balances.", "error"); }
+});

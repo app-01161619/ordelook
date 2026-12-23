@@ -10,7 +10,7 @@
   <link href="/icons/apple-touch-icon.png" rel="apple-touch-icon">
   <meta name="description" content="Ordelook customer order tracking">
   <title>Ordelook — Order Tracking</title>
-  <link rel="stylesheet" href="/customer/customer.css?v=2026-12-23-03">
+  <link rel="stylesheet" href="/customer/customer.css?v=2026-12-23-04">
 </head>
 <body>
   <main id="customerApp">
@@ -111,6 +111,7 @@
             <div><span>Paid</span><strong id="trackingPaymentPaid">₱0.00</strong></div>
             <div><span>Remaining</span><strong id="trackingPaymentRemaining">₱0.00</strong></div>
           </div>
+          <p id="trackingPayTo" class="tracking-pay-to" hidden></p>
           <button id="addPaymentButton" class="tracking-primary-button add-payment-button" type="button" hidden>Add Payment</button>
           <p id="paymentPendingNote" class="payment-pending-note" role="status" hidden></p>
           <details class="payment-history-section">
@@ -231,6 +232,6 @@
     </div>
   </dialog>
 
-  <script type="module" src="/customer/customer.js?v=2026-12-23-03"></script>
+  <script type="module" src="/customer/customer.js?v=2026-12-23-04"></script>
 </body>
 </html>
