@@ -5239,3 +5239,7 @@ html[data-ordeli-effective-theme="dark"] .orders-filter.is-active { color: var(-
 .due-badge.is-urgent{background:#b3261e;border-color:#b3261e;color:#fff}
 .order-due-box{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin:12px 0}
 .today-row{display:flex;justify-content:space-between;align-items:center;gap:8px;width:100%;min-height:44px;background:none;border:0;border-top:1px solid rgba(128,128,128,.25);color:inherit;font:inherit;text-align:left}
+
+.quick-order-button{margin:12px 16px}
+#quickOrderDialog{max-width:min(92vw,420px);padding:20px;border-radius:12px}
+#quickOrderProduct{width:100%;min-height:44px;margin:8px 0}

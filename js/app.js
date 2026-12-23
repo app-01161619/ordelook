@@ -9857,3 +9857,58 @@ document.getElementById("orderDueSave")?.addEventListener("click", async () => {
   if (error || !data?.length) { message.textContent = "Due date not saved. Sync this order, then try again."; return; }
   showToast("Due date saved.", "success");
 });
+
+// Quick order: start an order without a printed card
+async function pickQuickQr(userId, productId) {
+  const { data } = await supabase.from("qr_codes")
+    .select("id,product_id,code,public_token,status,order_item_id,products(id,name,default_price)")
+    .eq("seller_id", userId).eq("product_id", productId).eq("status", "available").ilike("series_name", "Quick orders%").limit(5);
+  const ids = (data || []).map(q => q.id);
+  const { data: reserved } = ids.length ? await supabase.from("offline_qr_reservations").select("qr_code_id").in("qr_code_id", ids) : { data: [] };
+  const taken = new Set((reserved || []).map(r => r.qr_code_id));
+  return (data || []).find(q => !taken.has(q.id)) || null;
+}
+$("homeQuickOrderButton")?.addEventListener("click", async () => {
+  if (runtimeOffline || !navigator.onLine) { showToast("Connect to the internet to type an order.", "error"); return; }
+  const user = await getCurrentUser();
+  const { data, error } = await supabase.from("products").select("id,name,default_price").eq("seller_id", user.id).eq("is_active", true).order("name");
+  if (error || !data?.length) { showToast(error ? "Could not load your products." : "Add a product first.", "error"); return; }
+  $("quickOrderProduct").replaceChildren(...data.map(p => new Option(`${p.name} · ${formatPrice(p.default_price)}`, p.id)));
+  $("quickOrderDialog").showModal();
+});
+$("quickOrderCancel")?.addEventListener("click", () => $("quickOrderDialog").close());
+$("quickOrderForm")?.addEventListener("submit", async event => {
+  event.preventDefault();
+  const productId = $("quickOrderProduct").value, button = $("quickOrderStart");
+  setLoading(button, "Preparing...");
+  try {
+    const user = await getCurrentUser();
+    let qr = await pickQuickQr(user.id, productId);
+    if (!qr) {
+      const make = name => supabase.rpc("generate_qr_series", { requested_product_id: productId, requested_series_name: name, requested_quantity: 5 });
+      let { error } = await make("Quick orders");
+      if (error) ({ error } = await make(`Quick orders ${new Date().toISOString().slice(0, 16)}`));
+      if (error) throw error;
+      qr = await pickQuickQr(user.id, productId);
+    }
+    if (!qr) throw new Error("Could not prepare a tracking link. Try again.");
+    pendingAddToOrderId = null;
+    $("quickOrderDialog").close();
+    prepareOrderCreation(qr, { addToOrderId: null });
+    navigate("order-create");
+  } catch (error) {
+    showToast(error?.message || "Could not start the order.", "error");
+  } finally { resetButton(button, "Continue"); }
+});
+$("orderShareLink")?.addEventListener("click", async () => {
+  try {
+    const user = await getCurrentUser();
+    const { data: items } = await supabase.from("order_items").select("qr_code_id").eq("order_id", currentOrderId).eq("seller_id", user.id).is("cancelled_at", null).limit(1);
+    const qrId = items?.[0]?.qr_code_id;
+    const { data: qr } = qrId ? await supabase.from("qr_codes").select("public_token").eq("id", qrId).eq("seller_id", user.id).single() : {};
+    if (!qr?.public_token) throw new Error("This order has no tracking link yet.");
+    const text = `Hi! You can track your order here: ${trackingUrlFor(qr.public_token)}`;
+    if (navigator.share) { try { await navigator.share({ text }); } catch (_) {} }
+    else { await navigator.clipboard.writeText(text); showToast("Link copied.", "success"); }
+  } catch (error) { showToast(error?.message || "Could not get the tracking link.", "error"); }
+});
