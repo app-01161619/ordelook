@@ -332,6 +332,7 @@ function renderTrackingStages(stages) {
       proofButton.setAttribute("aria-label", `View ${name.textContent} production proof photo`);
       proofButton.addEventListener("click", () => viewCustomerProductionProof(stage.stage_order, proofButton));
       body.appendChild(proofButton);
+      showInlineProof(getTrackingToken(), stage.stage_order, proofButton);
     }
 
     row.append(icon, body);
@@ -346,34 +347,11 @@ async function viewCustomerProductionProof(stageOrder, button) {
   if (button.dataset.loading === "1") return;
 
   button.dataset.loading = "1";
-  const original = button.textContent;
+  const original = [...button.childNodes];
   button.disabled = true;
   button.textContent = "Loading Photo…";
   try {
-    const endpoint = `/api/customer-stage-proof?token=${encodeURIComponent(token)}&stage_order=${encodeURIComponent(Number(stageOrder))}`;
-    let data = null;
-    let response = await fetch(endpoint, {
-      method: "GET",
-      headers: { Accept: "application/json" },
-      cache: "no-store"
-    }).catch(() => null);
-
-    if (response?.ok) data = await response.json().catch(() => null);
-
-    // Direct hardened RPC fallback keeps the production-proof bucket private
-    // when the Worker is unavailable or not configured.
-    if (!data?.available || !data?.url) {
-      const { data: fallback, error } = await supabase.rpc("get_customer_stage_proof", {
-        p_public_token: token,
-        p_stage_order: Number(stageOrder)
-      });
-      if (error) throw error;
-      data = fallback;
-    }
-
-    if (!data?.available || !data?.url) {
-      throw new Error("No proof photo is available for this stage.");
-    }
+    const data = await getStageProof(token, stageOrder);
 
     const viewer = $("customerPhotoViewer");
     const image = $("customerPhotoViewerImage");
@@ -391,7 +369,7 @@ async function viewCustomerProductionProof(stageOrder, button) {
   } finally {
     button.dataset.loading = "0";
     button.disabled = false;
-    button.textContent = original;
+    button.replaceChildren(...original);
   }
 }
 
@@ -1390,3 +1368,34 @@ async function answerDesign(decision) {
 }
 $("approveDesignButton")?.addEventListener("click", () => answerDesign("approved"));
 $("changeDesignButton")?.addEventListener("click", () => answerDesign("changes"));
+
+// Progress photos show in the timeline; tapping one still opens the full viewer
+const proofThumbnails = new Map();
+async function getStageProof(token, stageOrder) {
+  const endpoint = `/api/customer-stage-proof?token=${encodeURIComponent(token)}&stage_order=${encodeURIComponent(Number(stageOrder))}`;
+  let data = null;
+  const response = await fetch(endpoint, { method: "GET", headers: { Accept: "application/json" }, cache: "no-store" }).catch(() => null);
+  if (response?.ok) data = await response.json().catch(() => null);
+  // Direct hardened RPC fallback keeps the production-proof bucket private
+  // when the Worker is unavailable or not configured.
+  if (!data?.available || !data?.url) {
+    const { data: fallback, error } = await supabase.rpc("get_customer_stage_proof", { p_public_token: token, p_stage_order: Number(stageOrder) });
+    if (error) throw error;
+    data = fallback;
+  }
+  if (!data?.available || !data?.url) throw new Error("No proof photo is available for this stage.");
+  return data;
+}
+function showInlineProof(token, stageOrder, button) {
+  const key = `${token}:${stageOrder}`;
+  const show = image => { button.replaceChildren(image); button.classList.add("has-thumbnail"); };
+  if (proofThumbnails.has(key)) { show(proofThumbnails.get(key)); return; }
+  getStageProof(token, stageOrder).then(({ url }) => {
+    const image = new Image();
+    image.className = "tracking-stage-photo"; image.alt = ""; image.loading = "lazy";
+    image.onerror = () => { proofThumbnails.delete(key); button.classList.remove("has-thumbnail"); button.textContent = "View Photo"; };
+    image.src = url;
+    proofThumbnails.set(key, image);
+    show(image);
+  }).catch(() => {});
+}

@@ -398,7 +398,8 @@ const STORAGE_BUCKETS_BY_KEY = {
   payment_proofs: "payment-proofs",
   production_proofs: "production-proofs",
   product_images: "product-images",
-  shop_logos: "shop-logos"
+  shop_logos: "shop-logos",
+  design_mockups: "design-mockups"
 };
 
 function adminHeaders(serviceKey, extra = {}) {
@@ -475,6 +476,22 @@ async function handleDeleteAccount(request, env) {
 
   // 3) Remove uploaded files (best effort: the data is already gone, so a failure here is only reported).
   let storageFailures = 0;
+  // Design mockups are not in the database's list, so read the seller's own folder.
+  try {
+    const found = [];
+    for (let offset = 0; offset < 10000; offset += 1000) {
+      const response = await fetch(`${base}/storage/v1/object/list/design-mockups`, {
+        method: "POST",
+        headers: adminHeaders(serviceKey, { "Content-Type": "application/json" }),
+        body: JSON.stringify({ prefix: userId, limit: 1000, offset })
+      });
+      if (!response.ok) throw new Error(`List failed: ${response.status}`);
+      const files = await response.json();
+      found.push(...files.map((file) => `${userId}/${file.name}`));
+      if (files.length < 1000) break;
+    }
+    removed.design_mockups = found;
+  } catch (_) { storageFailures += 1; }
   for (const [key, bucket] of Object.entries(STORAGE_BUCKETS_BY_KEY)) {
     const paths = (Array.isArray(removed[key]) ? removed[key] : [])
       .filter((path) => typeof path === "string" && path.length > 0 && !path.includes(".."));

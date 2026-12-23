@@ -54,6 +54,7 @@ const defaults = {
     : new Response("{}", { status: 401 }),
   "POST /rest/v1/rpc/delete_seller_account_data": () => Response.json(removedPayload),
   "DELETE /auth/v1/admin/users/": () => new Response("{}", { status: 200 }),
+  "POST /storage/v1/object/list/design-mockups": () => Response.json([]),
   "DELETE /storage/v1/object/": () => Response.json([])
 };
 
