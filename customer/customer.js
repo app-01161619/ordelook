@@ -1360,7 +1360,7 @@ async function loadCustomerDesign(token) {
 async function answerDesign(decision) {
   const card = $("trackingDesignCard"), comment = $("trackingDesignComment").value.trim();
   if (decision === "changes" && !comment) { $("trackingDesignStatus").textContent = "Write what should change first."; $("trackingDesignComment").focus(); return; }
-  if (decision === "approved" && !window.confirm("Approve this design?")) return;
+  if (decision === "approved" && !window.confirm(window.ordelookT?.("Approve this design?") || "Approve this design?")) return;
   const { error } = await supabase.rpc("decide_customer_design", { p_public_token: card.dataset.token, p_design_id: card.dataset.id, p_decision: decision, p_comment: comment });
   if (error) { $("trackingDesignStatus").textContent = error.message; return; }
   $("trackingDesignComment").value = "";
