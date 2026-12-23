@@ -2158,6 +2158,7 @@ async function loadHomeDashboard(sellerId) {
   animateCount($("attentionUpdates"), snapshot.updates.length);
   $("homeDashboardSubtitle").textContent = getHomeMotivation(computed);
   renderTodayOrders(snapshot.orders);
+  offerSharedOrder().catch(() => {});
   renderRecentOrders(snapshot.orders.slice(0, 8), snapshot.payments);
 }
 
@@ -7012,7 +7013,7 @@ async function getOrderIdFromItem(
 // ============================================================
 
 function clearOrderDraftStorage() {
-  try { sessionStorage.removeItem("ordeli-pending-order-draft"); } catch (_) {}
+  try { sessionStorage.removeItem("ordeli-pending-order-draft"); sessionStorage.removeItem("ordelook-shared-text"); } catch (_) {}
 }
 
 function resetOrderCreateForm() {
@@ -7148,6 +7149,7 @@ function prepareOrderCreation(qr, { addToOrderId = null } = {}) {
   toggleCustomerChoice();
   updateOrderCreateTotals();
   if (pendingAddToOrderId) renderAddToOrderContext(); else loadActiveCustomers();
+  showSharedMessage();
   persistPendingOrderDraft();
 }
 
@@ -8878,6 +8880,12 @@ function createSmsDraftCard(draft) {
     actions.appendChild(noPhone);
   }
 
+  const share = document.createElement("button");
+  share.type = "button";
+  share.textContent = "Messenger or Viber";
+  share.addEventListener("click", () => shareText(draft.message_text || ""));
+  actions.appendChild(share);
+
   const mark = document.createElement("button");
   mark.type = "button";
   mark.className = "secondary-button";
@@ -9874,6 +9882,7 @@ $("homeQuickOrderButton")?.addEventListener("click", async () => {
   const { data, error } = await supabase.from("products").select("id,name,default_price").eq("seller_id", user.id).eq("is_active", true).order("name");
   if (error || !data?.length) { showToast(error ? "Could not load your products." : "Add a product first.", "error"); return; }
   $("quickOrderProduct").replaceChildren(...data.map(p => new Option(`${p.name} · ${formatPrice(p.default_price)}`, p.id)));
+  showSharedPreview($("quickOrderShared"));
   $("quickOrderDialog").showModal();
 });
 $("quickOrderCancel")?.addEventListener("click", () => $("quickOrderDialog").close());
@@ -9900,15 +9909,47 @@ $("quickOrderForm")?.addEventListener("submit", async event => {
     showToast(error?.message || "Could not start the order.", "error");
   } finally { resetButton(button, "Continue"); }
 });
+// Messenger and Viber: share out, and receive shared messages
+async function shareText(text) {
+  if (navigator.share) {
+    try { await navigator.share({ text }); return; }
+    catch (error) { if (error.name === "AbortError") return; }
+  }
+  try { await navigator.clipboard.writeText(text); showToast("Message copied. Paste it in your chat.", "success"); }
+  catch (_) { showToast("Could not share. Tap the button again.", "error"); }
+}
+function sharedMessage() {
+  try { return sessionStorage.getItem("ordelook-shared-text") || ""; } catch (_) { return ""; }
+}
+function showSharedPreview(box) { box.textContent = sharedMessage(); box.hidden = !box.textContent; }
+function showSharedMessage() {
+  showSharedPreview($("orderSharedText"));
+  const phone = sharedMessage().match(/(?:\+?63|0)9\d{2}[\s-]?\d{3}[\s-]?\d{4}/)?.[0];
+  if (phone && !$("orderCustomerPhone").value) $("orderCustomerPhone").value = phone.replace(/[\s-]/g, "");
+}
+async function offerSharedOrder() {
+  if (!("caches" in window)) return;
+  const cache = await caches.open("ordelook-shared");
+  const hit = await cache.match("/shared-text");
+  if (!hit) return;
+  const text = (await hit.text()).slice(0, 2000);
+  await cache.delete("/shared-text");
+  if (!text) return;
+  sessionStorage.setItem("ordelook-shared-text", text);
+  $("homeQuickOrderButton").click();
+}
 $("orderShareLink")?.addEventListener("click", async () => {
   try {
     const user = await getCurrentUser();
+    const { data: order, error } = await supabase.from("orders").select(SELLER_ORDER_SELECT).eq("id", currentOrderId).eq("seller_id", user.id).single();
+    if (error) throw error;
     const { data: items } = await supabase.from("order_items").select("qr_code_id").eq("order_id", currentOrderId).eq("seller_id", user.id).is("cancelled_at", null).limit(1);
     const qrId = items?.[0]?.qr_code_id;
     const { data: qr } = qrId ? await supabase.from("qr_codes").select("public_token").eq("id", qrId).eq("seller_id", user.id).single() : {};
     if (!qr?.public_token) throw new Error("This order has no tracking link yet.");
-    const text = `Hi! You can track your order here: ${trackingUrlFor(qr.public_token)}`;
-    if (navigator.share) { try { await navigator.share({ text }); } catch (_) {} }
-    else { await navigator.clipboard.writeText(text); showToast("Link copied.", "success"); }
-  } catch (error) { showToast(error?.message || "Could not get the tracking link.", "error"); }
+    const stage = orderProductionLabel(order);
+    const status = stage === "Completed" ? "is finished" : stage === "Cancelled" ? "was cancelled"
+      : stage === "In progress" ? "is in progress" : `is in progress (next step: ${stage})`;
+    await shareText(`Hi ${order.customers?.name || "there"}! Your order #${order.order_number} ${status}. Track it here: ${trackingUrlFor(qr.public_token)}`);
+  } catch (error) { showToast(error?.message || "Could not prepare the update.", "error"); }
 });

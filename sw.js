@@ -1,7 +1,7 @@
 /* Ordelook seller PWA service worker.
    Customer tracking pages (/t/<token> and /customer/) do not use this worker. */
 
-const CACHE_VERSION = "ordeli-v2026-12-23-01";
+const CACHE_VERSION = "ordeli-v2026-12-23-02";
 const APP_SHELL = [
   "/",
   "/index.html",
@@ -14,7 +14,7 @@ const APP_SHELL = [
   "/js/boot.js",
   "/js/register-sw.js",
   "/js/supabase.js",
-  "/js/app.js?v=2026-12-23-01",
+  "/js/app.js?v=2026-12-23-02",
   "/icons/icon-192.png",
   "/icons/icon.svg",
   "/icons/icon-512.png"
@@ -113,7 +113,7 @@ self.addEventListener("fetch", (event) => {
 });
 
 
-const CDN_CACHE = "ordeli-cdn-v2026-12-23-01";
+const CDN_CACHE = "ordeli-cdn-v2026-12-23-02";
 const CDN_HOSTS = new Set(["cdn.jsdelivr.net", "cdnjs.cloudflare.com", "unpkg.com", "fonts.googleapis.com", "fonts.gstatic.com"]);
 
 self.addEventListener("fetch", (event) => {
@@ -166,4 +166,19 @@ self.addEventListener("notificationclick", (event) => {
       if (clients.openWindow) return clients.openWindow(targetUrl);
     })
   );
+});
+
+// Android Share menu: keep the shared message on the phone, then open the app
+self.addEventListener("fetch", (event) => {
+  const url = new URL(event.request.url);
+  if (event.request.method !== "POST" || url.pathname !== "/share-target") return;
+  event.respondWith((async () => {
+    try {
+      const form = await event.request.formData();
+      const text = ["title", "text", "url"].map((key) => form.get(key)).filter(Boolean).join("\n");
+      const cache = await caches.open("ordelook-shared");
+      await cache.put("/shared-text", new Response(text));
+    } catch (_) {}
+    return Response.redirect("/", 303);
+  })());
 });

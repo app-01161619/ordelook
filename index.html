@@ -2,7 +2,7 @@
 
 <html lang="en">
 <head>
-<!-- Ordelook build: 2026-12-23-01 -->
+<!-- Ordelook build: 2026-12-23-02 -->
 <meta charset="utf-8"/>
 <script src="./js/config.js"></script>
 <script src="./js/theme.js"></script>
@@ -233,6 +233,7 @@
 <button class="secondary-button quick-order-button" id="homeQuickOrderButton" type="button">Type an order (no QR card)</button>
 <dialog id="quickOrderDialog"><form id="quickOrderForm"><h2>Type an order</h2>
 <p>Pick the product, then fill in the customer. You'll get a tracking link to send, and can print a QR card later.</p>
+<p id="quickOrderShared" class="order-shared-text" hidden></p>
 <select id="quickOrderProduct" aria-label="Product"></select>
 <div class="order-due-box"><button class="secondary-button" id="quickOrderCancel" type="button">Cancel</button><button id="quickOrderStart" type="submit">Continue</button></div>
 </form></dialog>
@@ -335,6 +336,7 @@
 <div class="detected-label">SCANNED PRODUCT</div>
 <h2 id="orderDetectedProduct">Product</h2>
 <p id="orderDetectedPrice">₱0.00</p>
+<p id="orderSharedText" class="order-shared-text" hidden></p>
 </div>
 <form id="orderCreateForm">
 <div class="customer-choice">
@@ -436,7 +438,7 @@
 <label>Needed by <input type="date" id="orderDueDate"></label>
 <label><input type="checkbox" id="orderRush"> Rush</label>
 <button class="secondary-button" id="orderDueSave" type="button">Save date</button>
-<button class="secondary-button" id="orderShareLink" type="button">Send tracking link</button>
+<button class="secondary-button" id="orderShareLink" type="button">Send update</button>
 </div>
 <div class="order-total-box">
 <div><span>Total</span><strong id="orderDetailTotal">₱0.00</strong></div>
